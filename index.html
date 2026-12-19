@@ -1,0 +1,416 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TAXMAN</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#101116;color:white;font-family:Arial,sans-serif;
+ min-height:100vh;
+}
+button,input{font:inherit}
+button{cursor:pointer}
+.screen{min-height:100vh;display:none;align-items:center;justify-content:center;padding:20px}
+.screen.active{display:flex}
+#menu{
+ position:relative;overflow:hidden;
+ background:radial-gradient(ellipse at 50% 30%,#66503c,#191718 65%,#09090b);
+}
+.bg-guy{
+ position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);
+ width:330px;height:440px;filter:blur(9px);opacity:.65;
+}
+.bg-head{
+ position:absolute;top:35px;left:105px;width:120px;height:145px;
+ background:#a87e5e;border-radius:48% 48% 40% 40%;
+}
+.bg-hair{
+ position:absolute;top:15px;left:100px;width:130px;height:75px;
+ background:#211c19;border-radius:60% 60% 15% 15%;
+}
+.bg-body{
+ position:absolute;top:175px;left:35px;width:260px;height:270px;
+ background:linear-gradient(90deg,#101016,#39333a,#101016);
+ clip-path:polygon(25% 0,75% 0,100% 100%,0 100%);
+}
+.bg-tie{
+ position:absolute;top:190px;left:151px;width:30px;height:145px;
+ background:#8d171b;clip-path:polygon(30% 0,70% 0,100% 80%,50% 100%,0 80%);
+}
+.money{
+ position:absolute;top:245px;left:12px;transform:rotate(-15deg);
+ width:110px;height:65px;background:#718f59;border:5px solid #b5bd83;
+ color:#1d3d22;text-align:center;padding-top:15px;font-size:24px;
+}
+.menu-content{
+ position:relative;z-index:2;width:min(460px,100%);
+ text-align:center;background:#111116d9;border:1px solid #ffffff20;
+ border-radius:20px;padding:35px 28px;backdrop-filter:blur(12px);
+ box-shadow:0 20px 80px #000b;
+}
+h1{font-size:clamp(48px,10vw,76px);letter-spacing:8px;margin:0;color:#e5b75d}
+.subtitle{color:#bbb;margin:8px 0 28px}
+input{
+ width:100%;padding:15px;border-radius:9px;
+ border:1px solid #555;background:#22232a;color:white;
+ outline:none;margin-bottom:12px;
+}
+.primary{
+ background:#bd8738;color:#17120b;border:0;border-radius:9px;
+ padding:14px 24px;font-weight:bold;width:100%;
+}
+.primary:hover{background:#e4b85f}
+.small{font-size:12px;color:#999;margin-top:17px}
+#game{align-items:flex-start;flex-direction:column;max-width:1000px;margin:auto}
+.topbar{
+ width:100%;display:flex;justify-content:space-between;
+ align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:15px;
+}
+.logo{font-size:26px;font-weight:bold;letter-spacing:3px;color:#e5b75d}
+.panel{background:#1b1c23;border:1px solid #333640;border-radius:12px;padding:12px}
+.game-layout{
+ width:100%;display:grid;grid-template-columns:1fr 240px;gap:15px;
+}
+#map{
+ display:grid;grid-template-columns:repeat(11,1fr);
+ gap:4px;background:#101116;padding:8px;border-radius:12px;
+ border:1px solid #383a42;aspect-ratio:11/9;
+}
+.tile{
+ background:#343943;border-radius:5px;position:relative;
+ display:flex;align-items:center;justify-content:center;
+ font-size:clamp(17px,4vw,30px);min-width:0;
+}
+.tile.wall{background:#17191f;border:1px solid #282a32}
+.tile.player{background:#526a82}
+.tile.killer{background:#7d332d}
+.tile.dead{opacity:.18}
+.tile small{
+ position:absolute;bottom:2px;right:3px;font-size:8px;color:#ddd;
+}
+.side{display:flex;flex-direction:column;gap:12px}
+.side h3{margin:0 0 10px;color:#e5b75d}
+.stat{display:flex;justify-content:space-between;margin:7px 0;color:#ccc;font-size:14px}
+#players{font-size:13px;line-height:1.8;color:#ccc}
+#players .bad{color:#ef7168}
+#players .good{color:#82d5a2}
+.actions{display:flex;flex-direction:column;gap:8px}
+.actions button{
+ padding:12px;border-radius:8px;border:1px solid #555;
+ background:#30333c;color:white;
+}
+.actions button:disabled{opacity:.35;cursor:not-allowed}
+#killBtn{background:#a92e2e;border:0;font-weight:bold}
+#message{color:#e5b75d;font-size:13px;min-height:34px;line-height:1.4}
+.controls{font-size:12px;color:#aaa;line-height:1.7}
+#result{
+ position:fixed;inset:0;background:#000c;z-index:5;
+ display:none;align-items:center;justify-content:center;padding:20px;
+}
+#result .panel{max-width:400px;width:100%;text-align:center;padding:30px}
+#result h2{font-size:35px;color:#e5b75d}
+@media(max-width:650px){
+ .game-layout{grid-template-columns:1fr}
+ .side{display:grid;grid-template-columns:1fr 1fr}
+ #map{gap:3px;padding:5px}
+}
+</style>
+</head>
+<body>
+
+<section id="menu" class="screen active">
+ <div class="bg-guy">
+  <div class="bg-hair"></div><div class="bg-head"></div>
+  <div class="bg-body"></div><div class="bg-tie"></div>
+  <div class="money">$</div>
+ </div>
+ <div class="menu-content">
+  <h1>TAXMAN</h1>
+  <div class="subtitle">EVERYBODY OWES SOMETHING.</div>
+  <p>One of you is the Tax Man. Trust nobody.</p>
+  <input id="nameInput" maxlength="16" placeholder="Enter your name..." value="Player">
+  <button class="primary" onclick="startGame()">PLAY GAME</button>
+  <div class="small">EARLY PROTOTYPE · BOT TESTING ENABLED</div>
+ </div>
+</section>
+
+<section id="game" class="screen">
+ <div class="topbar">
+  <div class="logo">TAXMAN</div>
+  <div class="panel" id="role">Finding the Tax Man...</div>
+  <div class="panel">TIME: <span id="timer">90</span>s</div>
+ </div>
+
+ <div class="game-layout">
+  <div class="panel">
+   <div id="map"></div>
+  </div>
+  <div class="side">
+   <div class="panel">
+    <h3>GAME STATUS</h3>
+    <div class="stat"><span>Alive</span><b id="alive">4</b></div>
+    <div class="stat"><span>Eliminated</span><b id="dead">0</b></div>
+    <div class="stat"><span>Map</span><b>Placeholder</b></div>
+   </div>
+   <div class="panel">
+    <h3>PLAYERS</h3>
+    <div id="players"></div>
+   </div>
+   <div class="panel actions">
+    <h3>ACTIONS</h3>
+    <button id="killBtn" onclick="killTarget()" disabled>INSTANT KILL</button>
+    <button onclick="movePlayer(0,-1)">↑ Move up</button>
+    <div style="display:flex;gap:8px">
+     <button style="flex:1" onclick="movePlayer(-1,0)">← Left</button>
+     <button style="flex:1" onclick="movePlayer(1,0)">Right →</button>
+    </div>
+    <button onclick="movePlayer(0,1)">↓ Move down</button>
+    <div id="message">Good luck. You'll need it.</div>
+   </div>
+   <div class="panel controls">
+    <b>CONTROLS</b><br>
+    WASD or arrow keys to move.<br>
+    Killer: use INSTANT KILL to eliminate someone.<br>
+    Survivors: avoid the Tax Man until time runs out.
+   </div>
+  </div>
+ </div>
+</section>
+
+<div id="result">
+ <div class="panel">
+  <h2 id="resultTitle">GAME OVER</h2>
+  <p id="resultText"></p>
+  <button class="primary" onclick="startGame()">PLAY AGAIN</button>
+  <button class="primary" style="margin-top:10px;background:#343943;color:white" onclick="mainMenu()">MAIN MENU</button>
+ </div>
+</div>
+
+<script>
+const W=11,H=9;
+const names=["Mr Moneybags","Sir Taxington","Richie Rich","The Accountant"];
+const botNames=["Mr Moneybags","Sir Taxington","Richie Rich"];
+let players=[],player=null,killer=null;
+let walls=[],time=90,interval=null,gameRunning=false;
+let mapEl=document.getElementById("map");
+let messageEl=document.getElementById("message");
+
+function show(id){
+ document.querySelectorAll(".screen").forEach(x=>x.classList.remove("active"));
+ document.getElementById(id).classList.add("active");
+}
+
+function startGame(){
+ clearInterval(interval);
+ const name=document.getElementById("nameInput").value.trim()||"Player";
+ time=90;gameRunning=true;
+ players=[
+  {name,x:1,y:1,isPlayer:true,alive:true},
+  {name:botNames[0],x:9,y:1,alive:true},
+  {name:botNames[1],x:1,y:7,alive:true},
+  {name:botNames[2],x:9,y:7,alive:true}
+ ];
+ player=players[0];
+ player.name=name;
+
+ // Select exactly one random killer.
+ killer=players[Math.floor(Math.random()*players.length)];
+ players.forEach(p=>p.isKiller=p===killer);
+
+ // Simple placeholder map with a few obstacles.
+ walls=[
+  [4,1],[4,2],[4,6],[4,7],
+  [6,1],[6,2],[6,6],[6,7],
+  [2,4],[8,4],[5,4]
+ ];
+
+ document.getElementById("role").textContent=
+  player.isKiller?"ROLE: TAX MAN 💼":"ROLE: SURVIVOR 🏃";
+ document.getElementById("killBtn").disabled=!player.isKiller;
+ messageEl.textContent=player.isKiller?
+  "You are the Tax Man. Everybody owes you.": "Someone here is the Tax Man. Stay alive!";
+ show("game");
+ render();
+ interval=setInterval(tick,1000);
+}
+
+function mainMenu(){
+ clearInterval(interval);gameRunning=false;
+ document.getElementById("result").style.display="none";
+ show("menu");
+}
+
+function occupied(x,y,except){
+ return players.some(p=>p!==except&&p.alive&&p.x===x&&p.y===y);
+}
+function blocked(x,y){
+ return x<0||y<0||x>=W||y>=H||walls.some(w=>w[0]===x&&w[1]===y);
+}
+function move(p,dx,dy){
+ if(!p.alive)return false;
+ let x=p.x+dx,y=p.y+dy;
+ if(blocked(x,y)||occupied(x,y,p))return false;
+ p.x=x;p.y=y;return true;
+}
+
+function movePlayer(dx,dy){
+ if(!gameRunning||!player.alive)return;
+ if(move(player,dx,dy))messageEl.textContent="You moved.";
+ render();
+}
+
+function distance(a,b){
+ return Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+}
+
+function killTarget(){
+ if(!gameRunning||!player.isKiller)return;
+ let targets=players.filter(p=>p.alive&&!p.isKiller);
+ if(!targets.length)return;
+ // Instant kill selects the nearest living target.
+ targets.sort((a,b)=>distance(player,a)-distance(player,b));
+ let target=targets[0];
+ target.alive=false;
+ messageEl.textContent=target.name+" has been eliminated!";
+ checkEnd();
+ render();
+}
+
+function botMove(bot){
+ if(!bot.alive||bot.isPlayer)return;
+ if(bot.isKiller){
+  let targets=players.filter(p=>p.alive&&!p.isKiller);
+  if(!targets.length)return;
+  targets.sort((a,b)=>distance(bot,a)-distance(bot,b));
+  let target=targets[0];
+
+  // The Tax Man moves towards the nearest survivor.
+  if(distance(bot,target)===1){
+   target.alive=false;
+   messageEl.textContent="THE TAX MAN CAUGHT "+target.name+"!";
+   return;
+  }
+  let dx=Math.sign(target.x-bot.x);
+  let dy=Math.sign(target.y-bot.y);
+  let options=[[dx,0],[0,dy],[0,-dy],[-dx,0]];
+  for(let [x,y] of options){
+   if((x||y)&&move(bot,x,y))return;
+  }
+ }else{
+  // Survivor bots wander around the map.
+  let options=[[0,-1],[0,1],[-1,0],[1,0]];
+  options.sort(()=>Math.random()-.5);
+  for(let [dx,dy] of options){
+   if(move(bot,dx,dy))return;
+  }
+ }
+}
+
+function tick(){
+ if(!gameRunning)return;
+ time--;
+ document.getElementById("timer").textContent=time;
+
+ // Bots take their turns.
+ players.filter(p=>!p.isPlayer&&p.alive).forEach(botMove);
+
+ // Check whether a bot Tax Man has reached the human player.
+ checkEnd();
+ if(!gameRunning)return;
+
+ if(time<=0){
+  endGame(!player.isKiller,
+   player.isKiller?"Time ran out before you caught everyone.":"You survived the Tax Man!");
+  return;
+ }
+ render();
+}
+
+function checkEnd(){
+ if(!gameRunning)return;
+ let survivors=players.filter(p=>p.alive&&!p.isKiller);
+ if(!survivors.length){
+  endGame(true,"The Tax Man has caught everybody!");
+  return;
+ }
+ if(!killer.alive){
+  endGame(false,"The Tax Man has been eliminated!");
+  return;
+ }
+ if(!player.alive){
+  endGame(false,"You have been caught by the Tax Man!");
+ }
+}
+
+function endGame(taxmanWon,reason){
+ gameRunning=false;
+ clearInterval(interval);
+ let won=player.isKiller?taxmanWon:!taxmanWon;
+ document.getElementById("resultTitle").textContent=
+  won?"VICTORY!":"GAME OVER";
+ document.getElementById("resultText").textContent=
+  reason+" The Tax Man was "+killer.name+".";
+ document.getElementById("result").style.display="flex";
+}
+
+function render(){
+ mapEl.innerHTML="";
+ for(let y=0;y<H;y++){
+  for(let x=0;x<W;x++){
+   let tile=document.createElement("div");
+   tile.className="tile";
+   if(blocked(x,y))tile.classList.add("wall");
+
+   let p=players.find(p=>p.alive&&p.x===x&&p.y===y);
+   if(p){
+    tile.classList.add(p.isKiller?"killer":p.isPlayer?"player":"");
+    tile.textContent=p.isKiller?"💼":p.isPlayer?"🙂":"👤";
+    let tag=document.createElement("small");
+    tag.textContent=p.isKiller?"TAX":p.isPlayer?"YOU":"BOT";
+    tile.appendChild(tag);
+   }else if(!blocked(x,y)){
+    tile.textContent="";
+   }
+   mapEl.appendChild(tile);
+  }
+ }
+ document.getElementById("alive").textContent=
+  players.filter(p=>p.alive).length;
+ document.getElementById("dead").textContent=
+  players.filter(p=>!p.alive).length;
+ document.getElementById("players").innerHTML=players.map(p=>
+  `<div class="${p.alive?"good":"bad"}">
+   ${p.alive?"●":"✖"} ${p.name}
+   ${p.isPlayer?"(YOU)":""}
+   ${p.isKiller?"💼":""}
+   ${p.alive?"":" - OUT"}
+  </div>`
+ ).join("");
+ document.getElementById("killBtn").disabled=
+  !player.isKiller||!gameRunning||
+  !players.some(p=>p.alive&&!p.isKiller);
+}
+
+document.addEventListener("keydown",e=>{
+ const keys={
+  ArrowUp:[0,-1],w:[0,-1],
+  ArrowDown:[0,1],s:[0,1],
+  ArrowLeft:[-1,0],a:[-1,0],
+  ArrowRight:[1,0],d:[1,0]
+ };
+ let key=e.key.length===1?e.key.toLowerCase():e.key;
+ if(keys[key]){
+  e.preventDefault();
+  movePlayer(...keys[key]);
+ }
+});
+
+document.getElementById("nameInput").addEventListener("keydown",e=>{
+ if(e.key==="Enter")startGame();
+});
+</script>
+</body>
+</html>
